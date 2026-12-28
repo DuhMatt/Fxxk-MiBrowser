@@ -2398,6 +2398,7 @@ class MainHook : IXposedHookLoadPackage {
     /**
      * Super XiaoAi checks the availability of a Xiaomi-Browser-only
      * `mibrowser://` Intent through <utils>.isIntentAvailable(Intent, Context):
+     * - 8.4.30.1022: com.xiaomi.voiceassistant.utils.n2.q
      * - 8.3.30.4420: com.xiaomi.voiceassistant.utils.b3
      * - 8.2.3.1616: com.xiaomi.voiceassistant.utils.t2
      * Rewrite that exact Intent before the query so the current default
@@ -2405,14 +2406,15 @@ class MainHook : IXposedHookLoadPackage {
      */
     private fun hookCurrentVoiceAssistIntentAvailability(classLoader: ClassLoader) {
         var hookedAny = false
-        for (className in XiaomiPackageList.CLASS_VOICE_ASSIST_INTENT_UTILS_CANDIDATES) {
+        val candidates = XiaomiPackageList.CLASS_VOICE_ASSIST_INTENT_UTILS_CANDIDATES
+            .map { it to "isIntentAvailable" } + ("com.xiaomi.voiceassistant.utils.n2" to "q")
+        for ((className, methodName) in candidates) {
             try {
                 val clazz = XposedHelpers.findClass(className, classLoader)
-                XposedHelpers.findAndHookMethod(
-                    clazz,
-                    "isIntentAvailable",
-                    Intent::class.java,
-                    Context::class.java,
+                val method = clazz.getDeclaredMethod(methodName, Intent::class.java, Context::class.java)
+                if (method.returnType != Boolean::class.javaPrimitiveType) continue
+                XposedBridge.hookMethod(
+                    method,
                     object : XC_MethodHook() {
                         override fun beforeHookedMethod(param: MethodHookParam) {
                             val intent = param.args[0] as? Intent ?: return
@@ -2423,13 +2425,13 @@ class MainHook : IXposedHookLoadPackage {
                         }
                     }
                 )
-                Log.i(TAG, "[VoiceAssist] Hooked $className.isIntentAvailable")
-                XposedBridge.log("[$TAG] VoiceAssist: hooked $className.isIntentAvailable")
+                Log.i(TAG, "[VoiceAssist] Hooked $className.$methodName")
+                XposedBridge.log("[$TAG] VoiceAssist: hooked $className.$methodName")
                 hookedAny = true
             } catch (t: Throwable) {
                 Log.d(
                     TAG,
-                    "[VoiceAssist] $className.isIntentAvailable unavailable: " +
+                    "[VoiceAssist] $className.$methodName unavailable: " +
                         "${t.javaClass.simpleName} — ${t.message}"
                 )
             }
@@ -2444,18 +2446,28 @@ class MainHook : IXposedHookLoadPackage {
     private fun rewriteHyperOs4VoiceAssistBrowserIntent(intent: Intent, context: Context): Boolean {
         val targetPackage = intent.`package`
         val targetComponentPackage = intent.component?.packageName
-        if (!XiaomiPackageList.isXiaomiBrowser(targetPackage) &&
-            !XiaomiPackageList.isXiaomiBrowser(targetComponentPackage)
-        ) {
+        val xiaomiTarget = XiaomiPackageList.isXiaomiBrowser(targetPackage) ||
+            XiaomiPackageList.isXiaomiBrowser(targetComponentPackage)
+        val data = intent.data
+        val miWeb = data?.scheme.equals("mibrowser", ignoreCase = true) &&
+            !runCatching { data?.getQueryParameter("web_url") }.getOrNull().isNullOrBlank()
+        if (!xiaomiTarget && !miWeb) return false
+
+        val defaultPackage = DefaultBrowserResolver.resolveDefaultBrowser(context)
+            ?.takeIf { it.isDefault }?.packageName
+        val defaultTarget = miWeb && defaultPackage != null &&
+            (targetPackage == defaultPackage || targetComponentPackage == defaultPackage)
+        if (!xiaomiTarget && !defaultTarget) {
+            Log.i(TAG, "[VoiceAssist] Skipped mibrowser web intent: target is not the default browser")
             return false
         }
 
-        val recovered = IntentInterceptor.recoverUrlForRedirect(intent)
-        if (recovered == null) {
-            Log.w(
-                TAG,
-                "[VoiceAssist-823] Xiaomi Browser intent had no recoverable web URL: ${intent.data}"
-            )
+        // Issue #21: the package may already be the default browser while the
+        // URI still uses Xiaomi's scheme. Do not use a cached URL in that case.
+        val recovered = if (defaultTarget) IntentInterceptor.recoverUrlFromMiScheme(intent)
+            else IntentInterceptor.recoverUrlForRedirect(intent)
+        if (recovered == null || recovered.scheme?.lowercase() !in listOf("http", "https")) {
+            Log.w(TAG, "[VoiceAssist] No recoverable HTTP(S) URL")
             return false
         }
 
@@ -2466,16 +2478,10 @@ class MainHook : IXposedHookLoadPackage {
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
         intent.addCategory(Intent.CATEGORY_DEFAULT)
 
-        val browser = DefaultBrowserResolver.resolveDefaultBrowser(context)
-        if (browser?.isDefault == true) {
-            intent.setPackage(browser.packageName)
-        }
-
-        Log.i(
-            TAG,
-            "[VoiceAssist-823] Rewrote unavailable Xiaomi Browser intent to " +
-                "${intent.`package` ?: "system resolver"}: $recovered"
-        )
+        if (defaultPackage != null) intent.setPackage(defaultPackage)
+        val reason = if (xiaomiTarget) "Xiaomi Browser target" else "mibrowser web intent targeting default browser"
+        Log.i(TAG, "[VoiceAssist-823] Rewrote $reason from " +
+            "${targetPackage ?: targetComponentPackage} to ${defaultPackage ?: "system resolver"}: $recovered")
         return true
     }
 

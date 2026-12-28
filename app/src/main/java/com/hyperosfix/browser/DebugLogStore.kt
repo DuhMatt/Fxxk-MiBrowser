@@ -18,9 +18,16 @@ object DebugLogStore {
         return prefs.getBoolean(DebugLoggingContract.KEY_ENABLED, false)
     }
 
-    fun setEnabled(context: Context, enabled: Boolean) {
+    fun setEnabled(context: Context, enabled: Boolean): Boolean = synchronized(lock) {
         val prefs = context.getSharedPreferences(DebugLoggingContract.PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putBoolean(DebugLoggingContract.KEY_ENABLED, enabled).apply()
+        if (enabled && !isEnabled(context)) {
+            val dir = getLogDir(context) ?: return@synchronized false
+            for (name in listOf(DebugLoggingContract.LOG_FILE_NAME, DebugLoggingContract.ROTATED_LOG_FILE_NAME)) {
+                val file = File(dir, name)
+                if (file.exists() && !file.delete()) return@synchronized false
+            }
+        }
+        prefs.edit().putBoolean(DebugLoggingContract.KEY_ENABLED, enabled).commit()
     }
 
     fun append(

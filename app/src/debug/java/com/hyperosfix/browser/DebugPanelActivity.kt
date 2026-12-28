@@ -26,7 +26,9 @@ class DebugPanelActivity : Activity() {
         locationView = findViewById(R.id.text_log_location)
 
         loggingSwitch.setOnCheckedChangeListener { _, isChecked ->
-            DebugLogStore.setEnabled(this, isChecked)
+            if (isChecked != DebugLogStore.isEnabled(this) && !DebugLogStore.setEnabled(this, isChecked)) {
+                Toast.makeText(this, "Could not change logging state", Toast.LENGTH_LONG).show()
+            }
             refreshUi()
         }
 

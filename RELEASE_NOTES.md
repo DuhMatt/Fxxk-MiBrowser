@@ -1,5 +1,43 @@
 # Release Notes
 
+## v1.3.2 — 适配超级小爱 8.4.30，修复识屏网页跳转
+
+[下载地址 | Download Link](https://github.com/DuhMatt/Fxxk-MiBrowser/releases/download/v1.3.2/app-release.apk)
+
+### 中文
+
+> **HyperOS 3 维护说明**
+>
+> 由于我手边用于测试 HyperOS 3 的设备已经收到 HyperOS 4 更新推送，从 v1.3.2 起，我将不再针对 HyperOS 3 单独进行适配和回归测试。现有兼容逻辑仍会保留，但后续版本在 HyperOS 3 上的兼容性无法保证。
+
+- 适配超级小爱 `8.4.30.1022`，修复点击识屏结果中的网页链接时提示“未安装该应用，请先安装”的问题。保留此前对 `utils.b3` 和 `utils.t2` 的适配。
+- 修复部分设备将 Edge 设为默认浏览器后，点击识屏链接却跳转到小米应用商店 Edge 详情页的问题。感谢 @KIITTID 在 [#21](https://github.com/DuhMatt/Fxxk-MiBrowser/issues/21) 中提供日志并协助验证修复。
+- Log 版每次重新开启日志记录时都会清空旧日志，方便单独抓取本次操作的记录。需要保留旧日志时，请先导出。
+
+### English
+
+> **HyperOS 3 maintenance**
+>
+> HyperOS 4 is now available on the device I use to test HyperOS 3. Starting with v1.3.2, I’ll no longer make fixes specifically for HyperOS 3 or run regression tests on it. Existing compatibility code remains in place, but I can’t guarantee that future versions will work on HyperOS 3.
+
+- Added support for Super XiaoAi `8.4.30.1022`. Fixed an “App not installed” message when opening web links from screen recognition. The existing `utils.b3` and `utils.t2` hooks are still supported.
+- Fixed an issue on some devices where tapping a recognized web link opened Edge’s listing in Xiaomi Market even though Edge was already the default browser. Thanks to @KIITTID for sharing logs and confirming the fix in [#21](https://github.com/DuhMatt/Fxxk-MiBrowser/issues/21).
+- The Log build now clears previous logs each time you turn logging back on. Export any logs you want to keep before starting a new session.
+
+### 兼容性验证环境 / Compatibility Verification Environments
+
+| 设备 / Device | 系统版本 / System build | Android | 超级小爱 / Super XiaoAi | 小米澎湃 AI 引擎 / Xiaomi HyperAI |
+| --- | --- | --- | --- | --- |
+| `nezha` | `OS4.0.9.0.XPACNXM` | 17 | `8.4.30.1022` | `4.13.14` |
+| `ishtar` | `OS4.0.2.0.XMACNXM` | 17 | `8.2.100.12415` | `4.13.14` |
+
+### APK
+
+- 普通用户请下载普通版 APK。Log 版仅用于记录运行日志和排查问题。
+- [下载 Log APK | Download Log APK](https://github.com/DuhMatt/Fxxk-MiBrowser/releases/download/v1.3.2/app-debug.apk)
+- Download the standard APK for everyday use. Use the Log APK only for troubleshooting.
+---
+
 ## v1.3.0 — HyperOS 3/4 兼容性支持
 
 [下载地址 | Download Link](https://github.com/DuhMatt/Fxxk-MiBrowser/releases/download/v1.3.0/app-release.apk)
